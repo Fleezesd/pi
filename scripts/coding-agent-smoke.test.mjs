@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
@@ -43,7 +43,8 @@ export class ModelRuntime { static create() {} }
 `,
 			"dist/index.d.ts": "export {};\n",
 			"dist/cli.js": 'console.log("1.0.0");\n',
-			"dist/bundle/cli.js": 'console.log("1.0.0");\n',
+			"dist/bundle/cli.js": readFileSync(new URL("./coding-agent-launcher.mjs", import.meta.url), "utf8"),
+			"dist/bundle/cli-runtime.js": 'console.log("1.0.0");\n',
 		},
 	);
 	const artifactSet = produceArtifactSet({ build: false, outDir: join(root, "artifacts"), repoRoot, source: null });
@@ -54,6 +55,13 @@ export class ModelRuntime { static create() {} }
 
 test("accepts a valid coding-agent package", (t) => {
 	smokeTestCodingAgent(createFixture(t));
+});
+
+// #12827: the launcher can print the version even when the runtime is missing.
+test("fails when the bundled CLI runtime is missing", (t) => {
+	const directory = createFixture(t);
+	rmSync(join(directory, "node_modules", codingAgentName, "dist/bundle/cli-runtime.js"));
+	assert.throws(() => smokeTestCodingAgent(directory), /Cannot find module '.\/cli-runtime\.js'/);
 });
 
 // #9132: smoke-test the public SDK, not just a bundled CLI that hides missing imports.

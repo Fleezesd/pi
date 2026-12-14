@@ -32,15 +32,22 @@ assert.equal(typeof SessionManager.inMemory, "function");
 assert.equal(typeof ModelRuntime.create, "function");
 `);
 		execFileSync(runtime, [entry], { cwd: directory, env, stdio: ["inherit", "pipe", "pipe"], timeout: 30_000 });
-		for (const cli of new Set([manifest.bin.pi, "dist/cli.js"])) {
-			const output = execFileSync(runtime, [join(packageDir, cli), "--version"], {
+		// #12827: a standalone --version skips the bundle. Exercise the runtime too.
+		for (const [cli, ...args] of [
+			[manifest.bin.pi, "--version"],
+			[manifest.bin.pi, "--offline", "--version"],
+			["dist/cli.js", "--version"],
+		]) {
+			const output = execFileSync(runtime, [join(packageDir, cli), ...args], {
 				cwd: directory,
 				encoding: "utf8",
 				env,
 				stdio: ["inherit", "pipe", "pipe"],
 				timeout: 30_000,
 			});
-			if (output.trim() !== manifest.version) throw new Error(`Unexpected version from ${cli}: ${output}`);
+			if (output.trim() !== manifest.version) {
+				throw new Error(`Unexpected version from ${cli} ${args.join(" ")}: ${output}`);
+			}
 		}
 	} finally {
 		rmSync(entry, { force: true });
